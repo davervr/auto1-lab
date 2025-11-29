@@ -6,7 +6,7 @@ WORKDIR /app
 RUN pip install --no-cache-dir \
     flask \
     flask-cors \
-    elasticsearch \
+    elasticsearch==8.11.0 \
     kafka-python \
     gunicorn
 

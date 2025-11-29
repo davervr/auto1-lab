@@ -1,0 +1,93 @@
+# =============================================================================
+# KUBERNETES DEPLOYMENT PIPELINE
+# =============================================================================
+# Validates and deploys Kubernetes manifests to EKS
+# =============================================================================
+
+name: Kubernetes Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kubernetes/**'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'kubernetes/**'
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # VALIDATE MANIFESTS
+  # ═══════════════════════════════════════════════════════════════════════════
+  validate:
+    name: 🔍 Validate Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+        with:
+          version: 'v1.28.0'
+      
+      - name: Validate YAML Syntax
+        run: |
+          for file in kubernetes/*.yaml; do
+            echo "Validating $file..."
+            kubectl apply --dry-run=client -f "$file" || exit 1
+          done
+      
+      - name: Install kubeval
+        run: |
+          wget https://github.com/instrumenta/kubeval/releases/latest/download/kubeval-linux-amd64.tar.gz
+          tar xf kubeval-linux-amd64.tar.gz
+          sudo mv kubeval /usr/local/bin/
+      
+      - name: Kubeval Lint
+        run: |
+          kubeval --strict kubernetes/all-services.yaml
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # DEPLOY TO EKS
+  # ═══════════════════════════════════════════════════════════════════════════
+  deploy:
+    name: 🚀 Deploy to EKS
+    runs-on: ubuntu-latest
+    needs: validate
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    environment: production
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+      
+      - name: Setup kubectl
+        uses: azure/setup-kubectl@v3
+      
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name auto1-lab --region us-east-1
+      
+      - name: Deploy Manifests
+        run: |
+          kubectl apply -f kubernetes/all-services.yaml
+          
+          echo "Waiting for deployments to be ready..."
+          kubectl wait --for=condition=available deployment --all -n observability --timeout=300s || true
+          kubectl wait --for=condition=available deployment --all -n data-streaming --timeout=300s || true
+      
+      - name: Verify Deployment
+        run: |
+          echo "=== Pod Status ==="
+          kubectl get pods -A
+          
+          echo ""
+          echo "=== Services ==="
+          kubectl get svc -A

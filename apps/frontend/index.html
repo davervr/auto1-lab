@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AutoHero - Buy Quality Used Cars | AUTO1 Lab</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            color: #333;
+        }
+        
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #1e3a5f 0%, #0d2137 100%);
+            color: white;
+            padding: 0;
+        }
+        
+        .top-bar {
+            background: rgba(0,0,0,0.2);
+            padding: 8px 20px;
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .main-header {
+            padding: 20px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #00d4ff;
+        }
+        
+        .logo span {
+            color: white;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 30px;
+        }
+        
+        .nav-links a {
+            color: white;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        
+        /* Hero Section */
+        .hero {
+            background: linear-gradient(135deg, #1e3a5f 0%, #0d2137 100%);
+            padding: 40px 40px 60px;
+            color: white;
+            text-align: center;
+        }
+        
+        .hero h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .hero p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            margin-bottom: 30px;
+        }
+        
+        /* Search Box */
+        .search-container {
+            max-width: 1000px;
+            margin: -40px auto 30px;
+            padding: 0 20px;
+        }
+        
+        .search-box {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            padding: 30px;
+        }
+        
+        .search-row {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+        
+        .search-field {
+            flex: 1;
+            min-width: 180px;
+        }
+        
+        .search-field.wide {
+            flex: 2;
+            min-width: 250px;
+        }
+        
+        .search-field label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 6px;
+        }
+        
+        .search-field input,
+        .search-field select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: all 0.3s;
+        }
+        
+        .search-field input:focus,
+        .search-field select:focus {
+            outline: none;
+            border-color: #00d4ff;
+            box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+        }
+        
+        .search-btn {
+            background: linear-gradient(135deg, #ff6b00 0%, #ff8533 100%);
+            color: white;
+            border: none;
+            padding: 15px 50px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+        
+        .search-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(255,107,0,0.4);
+        }
+        
+        /* Stats Bar */
+        .stats-bar {
+            background: white;
+            padding: 20px 40px;
+            display: flex;
+            justify-content: center;
+            gap: 60px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .stat {
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: 700;
+            color: #1e3a5f;
+        }
+        
+        .stat-label {
+            font-size: 0.85rem;
+            color: #777;
+        }
+        
+        /* Results Section */
+        .results-container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+            display: flex;
+            gap: 30px;
+        }
+        
+        /* Filters Sidebar */
+        .filters-sidebar {
+            width: 280px;
+            flex-shrink: 0;
+        }
+        
+        .filter-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+        }
+        
+        .filter-card h3 {
+            font-size: 1rem;
+            margin-bottom: 15px;
+            color: #1e3a5f;
+        }
+        
+        .filter-option {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        
+        .filter-option:hover {
+            background: #f5f5f5;
+            margin: 0 -10px;
+            padding: 8px 10px;
+            border-radius: 4px;
+        }
+        
+        .filter-count {
+            background: #e8f4f8;
+            color: #1e3a5f;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+        }
+        
+        /* Results Grid */
+        .results-main {
+            flex: 1;
+        }
+        
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        
+        .results-count {
+            font-size: 1.1rem;
+            color: #555;
+        }
+        
+        .results-count strong {
+            color: #1e3a5f;
+        }
+        
+        .sort-select {
+            padding: 10px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+        
+        .latency-badge {
+            background: #e8f5e9;
+            color: #2e7d32;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+        
+        .vehicle-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 25px;
+        }
+        
+        /* Vehicle Card */
+        .vehicle-card {
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .vehicle-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+        }
+        
+        .vehicle-image {
+            height: 200px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 4rem;
+            position: relative;
+        }
+        
+        .vehicle-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: #ff6b00;
+            color: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+        
+        .vehicle-info {
+            padding: 20px;
+        }
+        
+        .vehicle-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1e3a5f;
+            margin-bottom: 8px;
+        }
+        
+        .vehicle-subtitle {
+            color: #777;
+            font-size: 0.9rem;
+            margin-bottom: 15px;
+        }
+        
+        .vehicle-price {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #ff6b00;
+            margin-bottom: 15px;
+        }
+        
+        .vehicle-specs {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+        
+        .spec {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            color: #555;
+        }
+        
+        .spec-icon {
+            width: 20px;
+            text-align: center;
+        }
+        
+        .vehicle-footer {
+            padding: 15px 20px;
+            background: #f8f9fa;
+            border-top: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .vehicle-location {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            color: #777;
+            font-size: 0.9rem;
+        }
+        
+        .view-btn {
+            background: #1e3a5f;
+            color: white;
+            border: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        
+        .view-btn:hover {
+            background: #2d4a6f;
+        }
+        
+        /* Loading & Empty States */
+        .loading {
+            text-align: center;
+            padding: 60px;
+        }
+        
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 60px;
+            color: #777;
+        }
+        
+        .empty-state h3 {
+            margin-bottom: 10px;
+            color: #555;
+        }
+        
+        /* Tech Stack Badge */
+        .tech-badge {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #1e3a5f;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+        }
+        
+        .tech-badge strong {
+            color: #00d4ff;
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .filters-sidebar {
+                display: none;
+            }
+            
+            .search-row {
+                flex-direction: column;
+            }
+            
+            .stats-bar {
+                flex-wrap: wrap;
+                gap: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="top-bar">
+                <span>🇩🇪 Deutschland | EUR €</span>
+                <span>☎️ +49 30 123 456 789</span>
+            </div>
+            <div class="main-header">
+                <div class="logo">Auto<span>Hero</span></div>
+                <nav class="nav-links">
+                    <a href="#">Buy Cars</a>
+                    <a href="#">Sell Your Car</a>
+                    <a href="#">Financing</a>
+                    <a href="#">About Us</a>
+                </nav>
+            </div>
+        </header>
+        
+        <!-- Hero -->
+        <section class="hero">
+            <h1>Find Your Perfect Car</h1>
+            <p>Over <span id="total-count">500</span> quality used cars available across Germany</p>
+        </section>
+        
+        <!-- Search Box -->
+        <div class="search-container">
+            <div class="search-box">
+                <div class="search-row">
+                    <div class="search-field wide">
+                        <label>Search</label>
+                        <input type="text" id="search-query" placeholder="e.g., BMW 320i, Audi A4...">
+                    </div>
+                    <div class="search-field">
+                        <label>Make</label>
+                        <select id="search-make">
+                            <option value="">All Makes</option>
+                        </select>
+                    </div>
+                    <div class="search-field">
+                        <label>City</label>
+                        <select id="search-city">
+                            <option value="">All Cities</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="search-row">
+                    <div class="search-field">
+                        <label>Min Price (€)</label>
+                        <input type="number" id="search-min-price" placeholder="e.g., 10000">
+                    </div>
+                    <div class="search-field">
+                        <label>Max Price (€)</label>
+                        <input type="number" id="search-max-price" placeholder="e.g., 50000">
+                    </div>
+                    <div class="search-field">
+                        <label>Min Year</label>
+                        <input type="number" id="search-min-year" placeholder="e.g., 2019">
+                    </div>
+                    <div class="search-field">
+                        <label>Fuel Type</label>
+                        <select id="search-fuel">
+                            <option value="">All Fuel Types</option>
+                            <option value="Petrol">Petrol</option>
+                            <option value="Diesel">Diesel</option>
+                            <option value="Hybrid">Hybrid</option>
+                            <option value="Electric">Electric</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="text-align: center;">
+                    <button class="search-btn" onclick="searchVehicles()">
+                        🔍 Search <span id="result-preview"></span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Stats Bar -->
+        <div class="stats-bar">
+            <div class="stat">
+                <div class="stat-value" id="stat-vehicles">500</div>
+                <div class="stat-label">Available Cars</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="stat-avg-price">€28,500</div>
+                <div class="stat-label">Average Price</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value">3</div>
+                <div class="stat-label">ES Nodes</div>
+            </div>
+            <div class="stat">
+                <div class="stat-value" id="stat-latency">--</div>
+                <div class="stat-label">Search Latency</div>
+            </div>
+        </div>
+        
+        <!-- Results -->
+        <div class="results-container">
+            <!-- Filters Sidebar -->
+            <aside class="filters-sidebar">
+                <div class="filter-card">
+                    <h3>Makes</h3>
+                    <div id="filter-makes"></div>
+                </div>
+                <div class="filter-card">
+                    <h3>Cities</h3>
+                    <div id="filter-cities"></div>
+                </div>
+                <div class="filter-card">
+                    <h3>Fuel Type</h3>
+                    <div id="filter-fuels"></div>
+                </div>
+            </aside>
+            
+            <!-- Results Grid -->
+            <main class="results-main">
+                <div class="results-header">
+                    <div class="results-count">
+                        Showing <strong id="showing-count">0</strong> of <strong id="total-results">0</strong> cars
+                    </div>
+                    <div style="display: flex; gap: 15px; align-items: center;">
+                        <span class="latency-badge" id="latency-badge">⚡ --ms</span>
+                        <select class="sort-select" id="sort-select" onchange="searchVehicles()">
+                            <option value="relevance">Most Relevant</option>
+                            <option value="price_asc">Price: Low to High</option>
+                            <option value="price_desc">Price: High to Low</option>
+                            <option value="year_desc">Newest First</option>
+                            <option value="mileage_asc">Lowest Mileage</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="results-grid" class="vehicle-grid">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading vehicles from Elasticsearch...</p>
+                    </div>
+                </div>
+            </main>
+        </div>
+        
+        <!-- Tech Badge -->
+        <div class="tech-badge">
+            <strong>AUTO1 Lab</strong> | ES + Kafka + Logstash
+        </div>
+    </div>
+    
+    <script>
+        const API_URL = window.location.origin + '/api';
+        
+        // Format currency
+        function formatPrice(price) {
+            return new Intl.NumberFormat('de-DE', { 
+                style: 'currency', 
+                currency: 'EUR',
+                maximumFractionDigits: 0
+            }).format(price);
+        }
+        
+        // Format mileage
+        function formatMileage(km) {
+            return new Intl.NumberFormat('de-DE').format(km) + ' km';
+        }
+        
+        // Load initial data
+        async function loadInitialData() {
+            try {
+                // Load makes
+                const makesRes = await fetch(API_URL + '/makes');
+                const makesData = await makesRes.json();
+                const makeSelect = document.getElementById('search-make');
+                makesData.makes.forEach(make => {
+                    makeSelect.innerHTML += `<option value="${make}">${make}</option>`;
+                });
+                
+                // Load cities
+                const citiesRes = await fetch(API_URL + '/cities');
+                const citiesData = await citiesRes.json();
+                const citySelect = document.getElementById('search-city');
+                citiesData.cities.forEach(city => {
+                    citySelect.innerHTML += `<option value="${city}">${city}</option>`;
+                });
+                
+                // Load stats
+                const statsRes = await fetch(API_URL + '/stats');
+                const stats = await statsRes.json();
+                document.getElementById('stat-vehicles').textContent = stats.total_vehicles.toLocaleString();
+                document.getElementById('stat-avg-price').textContent = formatPrice(stats.avg_price);
+                document.getElementById('total-count').textContent = stats.total_vehicles.toLocaleString();
+                
+                // Initial search
+                searchVehicles();
+                
+            } catch (error) {
+                console.error('Failed to load initial data:', error);
+                document.getElementById('results-grid').innerHTML = `
+                    <div class="empty-state">
+                        <h3>Connection Error</h3>
+                        <p>Could not connect to the API. Make sure all services are running.</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // Search vehicles
+        async function searchVehicles() {
+            const params = new URLSearchParams();
+            
+            const query = document.getElementById('search-query').value;
+            const make = document.getElementById('search-make').value;
+            const city = document.getElementById('search-city').value;
+            const minPrice = document.getElementById('search-min-price').value;
+            const maxPrice = document.getElementById('search-max-price').value;
+            const minYear = document.getElementById('search-min-year').value;
+            const fuel = document.getElementById('search-fuel').value;
+            const sort = document.getElementById('sort-select').value;
+            
+            if (query) params.set('q', query);
+            if (make) params.set('make', make);
+            if (city) params.set('city', city);
+            if (minPrice) params.set('min_price', minPrice);
+            if (maxPrice) params.set('max_price', maxPrice);
+            if (minYear) params.set('min_year', minYear);
+            if (fuel) params.set('fuel_type', fuel);
+            params.set('sort', sort);
+            params.set('size', 24);
+            
+            // Show loading
+            document.getElementById('results-grid').innerHTML = `
+                <div class="loading">
+                    <div class="spinner"></div>
+                    <p>Searching Elasticsearch...</p>
+                </div>
+            `;
+            
+            try {
+                const response = await fetch(API_URL + '/search?' + params.toString());
+                const data = await response.json();
+                
+                // Update latency
+                document.getElementById('stat-latency').textContent = data.latency_ms + 'ms';
+                document.getElementById('latency-badge').textContent = '⚡ ' + data.latency_ms + 'ms';
+                
+                // Update counts
+                document.getElementById('showing-count').textContent = data.vehicles.length;
+                document.getElementById('total-results').textContent = data.total.toLocaleString();
+                
+                // Update filters
+                updateFilters(data.aggregations);
+                
+                // Render vehicles
+                renderVehicles(data.vehicles);
+                
+            } catch (error) {
+                console.error('Search failed:', error);
+                document.getElementById('results-grid').innerHTML = `
+                    <div class="empty-state">
+                        <h3>Search Failed</h3>
+                        <p>Error: ${error.message}</p>
+                    </div>
+                `;
+            }
+        }
+        
+        // Update filter sidebar
+        function updateFilters(aggs) {
+            // Makes
+            let makesHtml = '';
+            aggs.makes.slice(0, 8).forEach(m => {
+                makesHtml += `
+                    <div class="filter-option" onclick="filterByMake('${m.name}')">
+                        <span>${m.name}</span>
+                        <span class="filter-count">${m.count}</span>
+                    </div>
+                `;
+            });
+            document.getElementById('filter-makes').innerHTML = makesHtml;
+            
+            // Cities
+            let citiesHtml = '';
+            aggs.cities.slice(0, 8).forEach(c => {
+                citiesHtml += `
+                    <div class="filter-option" onclick="filterByCity('${c.name}')">
+                        <span>${c.name}</span>
+                        <span class="filter-count">${c.count}</span>
+                    </div>
+                `;
+            });
+            document.getElementById('filter-cities').innerHTML = citiesHtml;
+            
+            // Fuel types
+            let fuelsHtml = '';
+            aggs.fuel_types.forEach(f => {
+                fuelsHtml += `
+                    <div class="filter-option" onclick="filterByFuel('${f.name}')">
+                        <span>${f.name}</span>
+                        <span class="filter-count">${f.count}</span>
+                    </div>
+                `;
+            });
+            document.getElementById('filter-fuels').innerHTML = fuelsHtml;
+        }
+        
+        // Filter shortcuts
+        function filterByMake(make) {
+            document.getElementById('search-make').value = make;
+            searchVehicles();
+        }
+        
+        function filterByCity(city) {
+            document.getElementById('search-city').value = city;
+            searchVehicles();
+        }
+        
+        function filterByFuel(fuel) {
+            document.getElementById('search-fuel').value = fuel;
+            searchVehicles();
+        }
+        
+        // Render vehicle cards
+        function renderVehicles(vehicles) {
+            if (vehicles.length === 0) {
+                document.getElementById('results-grid').innerHTML = `
+                    <div class="empty-state">
+                        <h3>No vehicles found</h3>
+                        <p>Try adjusting your search filters</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            vehicles.forEach(v => {
+                html += `
+                    <div class="vehicle-card" onclick="viewVehicle('${v.vehicle_id}')">
+                        <div class="vehicle-image">
+                            🚗
+                            <span class="vehicle-badge">${v.source}</span>
+                        </div>
+                        <div class="vehicle-info">
+                            <h3 class="vehicle-title">${v.make} ${v.model}</h3>
+                            <p class="vehicle-subtitle">${v.year} • ${v.transmission} • ${v.fuel_type}</p>
+                            <div class="vehicle-price">${formatPrice(v.price)}</div>
+                            <div class="vehicle-specs">
+                                <div class="spec">
+                                    <span class="spec-icon">📅</span>
+                                    <span>${v.year}</span>
+                                </div>
+                                <div class="spec">
+                                    <span class="spec-icon">🛣️</span>
+                                    <span>${formatMileage(v.mileage)}</span>
+                                </div>
+                                <div class="spec">
+                                    <span class="spec-icon">⛽</span>
+                                    <span>${v.fuel_type}</span>
+                                </div>
+                                <div class="spec">
+                                    <span class="spec-icon">🎨</span>
+                                    <span>${v.color}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="vehicle-footer">
+                            <span class="vehicle-location">📍 ${v.city}</span>
+                            <button class="view-btn">View Details</button>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('results-grid').innerHTML = html;
+        }
+        
+        // View vehicle details
+        function viewVehicle(id) {
+            alert('Vehicle ID: ' + id + '\\n\\nIn production, this would open the vehicle detail page.');
+        }
+        
+        // Search on Enter key
+        document.getElementById('search-query').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') searchVehicles();
+        });
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', loadInitialData);
+    </script>
+</body>
+</html>

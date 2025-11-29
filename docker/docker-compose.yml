@@ -1,0 +1,299 @@
+# =============================================================================
+# AUTO1 PRODUCTION SIMULATION - COMPLETE RUNNING APPLICATION
+# =============================================================================
+# This simulates AUTO1's AutoHero platform:
+# - Frontend: Vehicle search website (like autohero.com)
+# - Search API: Python/Flask querying Elasticsearch
+# - Elasticsearch: 3-node cluster storing vehicle data
+# - Kafka: Event streaming for logs and analytics
+# - Logstash: ETL pipeline
+# - Kibana: Monitoring and dashboards
+# - Jenkins: CI/CD
+# - Log Generator: Simulates production traffic
+# =============================================================================
+
+version: '3.8'
+
+services:
+
+  # ===========================================================================
+  # ELASTICSEARCH CLUSTER (3 nodes)
+  # ===========================================================================
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: es01
+    hostname: es01
+    environment:
+      - node.name=es01
+      - cluster.name=auto1-production
+      - discovery.seed_hosts=es02,es03
+      - cluster.initial_master_nodes=es01,es02,es03
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es01-data:/usr/share/elasticsearch/data
+    ports:
+      - "9200:9200"
+    networks:
+      - auto1-net
+    healthcheck:
+      test: curl -s http://localhost:9200/_cluster/health | grep -qE '"status":"(green|yellow)"'
+      interval: 30s
+      timeout: 10s
+      retries: 10
+
+  es02:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: es02
+    hostname: es02
+    environment:
+      - node.name=es02
+      - cluster.name=auto1-production
+      - discovery.seed_hosts=es01,es03
+      - cluster.initial_master_nodes=es01,es02,es03
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es02-data:/usr/share/elasticsearch/data
+    networks:
+      - auto1-net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  es03:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    container_name: es03
+    hostname: es03
+    environment:
+      - node.name=es03
+      - cluster.name=auto1-production
+      - discovery.seed_hosts=es01,es02
+      - cluster.initial_master_nodes=es01,es02,es03
+      - bootstrap.memory_lock=true
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms1g -Xmx1g"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    volumes:
+      - es03-data:/usr/share/elasticsearch/data
+    networks:
+      - auto1-net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ===========================================================================
+  # KIBANA - Monitoring & Dashboards
+  # ===========================================================================
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.11.0
+    container_name: kibana
+    environment:
+      - ELASTICSEARCH_HOSTS=http://es01:9200
+      - XPACK_SECURITY_ENABLED=false
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=abcdefghijklmnopqrstuvwxyz123456
+    ports:
+      - "5601:5601"
+    networks:
+      - auto1-net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ===========================================================================
+  # KAFKA + ZOOKEEPER - Event Streaming
+  # ===========================================================================
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - auto1-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.5.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    networks:
+      - auto1-net
+
+  # ===========================================================================
+  # LOGSTASH - ETL Pipeline
+  # ===========================================================================
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.11.0
+    container_name: logstash
+    volumes:
+      - ./logstash/pipeline:/usr/share/logstash/pipeline:ro
+    environment:
+      - "LS_JAVA_OPTS=-Xms512m -Xmx512m"
+      - XPACK_MONITORING_ELASTICSEARCH_HOSTS=http://es01:9200
+    networks:
+      - auto1-net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # ===========================================================================
+  # SEARCH API - Vehicle Search Backend (Python/Flask)
+  # ===========================================================================
+  search-api:
+    build:
+      context: ./apps/search-api
+      dockerfile: Dockerfile
+    container_name: search-api
+    environment:
+      - ES_HOST=http://es01:9200
+      - KAFKA_HOST=kafka:29092
+    ports:
+      - "8080:8080"
+    networks:
+      - auto1-net
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ===========================================================================
+  # FRONTEND - AutoHero Website (Nginx serving static files)
+  # ===========================================================================
+  frontend:
+    image: nginx:alpine
+    container_name: frontend
+    volumes:
+      - ./apps/frontend:/usr/share/nginx/html:ro
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "3000:80"
+    networks:
+      - auto1-net
+    depends_on:
+      - search-api
+
+  # ===========================================================================
+  # LOG GENERATOR - Simulates production traffic
+  # ===========================================================================
+  log-generator:
+    image: python:3.11-slim
+    container_name: log-generator
+    working_dir: /app
+    volumes:
+      - ./apps/log-generator:/app:ro
+    command: >
+      sh -c "pip install kafka-python && python generator.py"
+    environment:
+      - KAFKA_HOST=kafka:29092
+    networks:
+      - auto1-net
+    depends_on:
+      - kafka
+    restart: unless-stopped
+
+  # ===========================================================================
+  # POSTGRESQL - Primary Database (Vehicle Inventory, Transactions)
+  # ===========================================================================
+  # AUTO1 uses PostgreSQL as source of truth for vehicle data
+  # Elasticsearch is populated FROM PostgreSQL for search
+  # ===========================================================================
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      POSTGRES_DB: auto1
+      POSTGRES_USER: auto1
+      POSTGRES_PASSWORD: auto1secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - auto1-net
+    healthcheck:
+      test: pg_isready -U auto1 -d auto1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ===========================================================================
+  # DATA SYNC SERVICE - PostgreSQL → Elasticsearch
+  # ===========================================================================
+  # Syncs vehicle data from PostgreSQL to ES for search
+  # This is how AUTO1 keeps search in sync with inventory
+  # ===========================================================================
+  data-sync:
+    image: python:3.11-slim
+    container_name: data-sync
+    working_dir: /app
+    volumes:
+      - ./apps/data-sync:/app:ro
+    command: >
+      sh -c "pip install psycopg2-binary elasticsearch kafka-python && python sync.py"
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_DB=auto1
+      - POSTGRES_USER=auto1
+      - POSTGRES_PASSWORD=auto1secret
+      - ES_HOST=http://es01:9200
+      - KAFKA_HOST=kafka:29092
+    networks:
+      - auto1-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ===========================================================================
+  # JENKINS - CI/CD
+  # ===========================================================================
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins
+    ports:
+      - "8081:8080"
+      - "50000:50000"
+    volumes:
+      - jenkins-data:/var/jenkins_home
+    environment:
+      - JAVA_OPTS=-Djenkins.install.runSetupWizard=false
+    networks:
+      - auto1-net
+
+networks:
+  auto1-net:
+    driver: bridge
+
+volumes:
+  es01-data:
+  es02-data:
+  es03-data:
+  jenkins-data:
+  postgres-data:

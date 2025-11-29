@@ -1,0 +1,594 @@
+# =============================================================================
+# AUTO1 KUBERNETES MANIFESTS
+# =============================================================================
+# Deploy to EKS after Terraform creates the cluster
+# =============================================================================
+
+---
+# NAMESPACES
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    name: observability
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: data-streaming
+  labels:
+    name: data-streaming
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: apps
+  labels:
+    name: apps
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ci-cd
+  labels:
+    name: ci-cd
+
+---
+# =============================================================================
+# ELASTICSEARCH CLUSTER (StatefulSet)
+# =============================================================================
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: elasticsearch-config
+  namespace: observability
+data:
+  elasticsearch.yml: |
+    cluster.name: auto1-production
+    network.host: 0.0.0.0
+    discovery.seed_hosts:
+      - elasticsearch-0.elasticsearch-headless.observability.svc.cluster.local
+      - elasticsearch-1.elasticsearch-headless.observability.svc.cluster.local
+      - elasticsearch-2.elasticsearch-headless.observability.svc.cluster.local
+    cluster.initial_master_nodes:
+      - elasticsearch-0
+      - elasticsearch-1
+      - elasticsearch-2
+    xpack.security.enabled: false
+    xpack.license.self_generated.type: trial
+    # Node roles - first 2 hot, last 1 warm
+    # Set via env var per pod
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch
+  namespace: observability
+  labels:
+    app: elasticsearch
+spec:
+  type: ClusterIP
+  ports:
+    - port: 9200
+      name: http
+    - port: 9300
+      name: transport
+  selector:
+    app: elasticsearch
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: elasticsearch-headless
+  namespace: observability
+  labels:
+    app: elasticsearch
+spec:
+  clusterIP: None
+  ports:
+    - port: 9200
+      name: http
+    - port: 9300
+      name: transport
+  selector:
+    app: elasticsearch
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: elasticsearch
+  namespace: observability
+spec:
+  serviceName: elasticsearch-headless
+  replicas: 3
+  selector:
+    matchLabels:
+      app: elasticsearch
+  template:
+    metadata:
+      labels:
+        app: elasticsearch
+    spec:
+      initContainers:
+        - name: fix-permissions
+          image: busybox
+          command: ["sh", "-c", "chown -R 1000:1000 /usr/share/elasticsearch/data"]
+          securityContext:
+            privileged: true
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+        - name: increase-vm-max-map
+          image: busybox
+          command: ["sysctl", "-w", "vm.max_map_count=262144"]
+          securityContext:
+            privileged: true
+        - name: increase-fd-ulimit
+          image: busybox
+          command: ["sh", "-c", "ulimit -n 65536"]
+          securityContext:
+            privileged: true
+      containers:
+        - name: elasticsearch
+          image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+          ports:
+            - containerPort: 9200
+              name: http
+            - containerPort: 9300
+              name: transport
+          env:
+            - name: node.name
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: ES_JAVA_OPTS
+              value: "-Xms1g -Xmx1g"
+            - name: cluster.name
+              value: "auto1-production"
+            - name: discovery.seed_hosts
+              value: "elasticsearch-0.elasticsearch-headless,elasticsearch-1.elasticsearch-headless,elasticsearch-2.elasticsearch-headless"
+            - name: cluster.initial_master_nodes
+              value: "elasticsearch-0,elasticsearch-1,elasticsearch-2"
+            - name: xpack.security.enabled
+              value: "false"
+          volumeMounts:
+            - name: data
+              mountPath: /usr/share/elasticsearch/data
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "1000m"
+          readinessProbe:
+            httpGet:
+              path: /_cluster/health?local=true
+              port: 9200
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /_cluster/health?local=true
+              port: 9200
+            initialDelaySeconds: 90
+            periodSeconds: 10
+            timeoutSeconds: 5
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: gp2
+        resources:
+          requests:
+            storage: 20Gi
+
+---
+# =============================================================================
+# KIBANA
+# =============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kibana
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kibana
+  template:
+    metadata:
+      labels:
+        app: kibana
+    spec:
+      containers:
+        - name: kibana
+          image: docker.elastic.co/kibana/kibana:8.11.0
+          ports:
+            - containerPort: 5601
+          env:
+            - name: ELASTICSEARCH_HOSTS
+              value: "http://elasticsearch:9200"
+            - name: XPACK_SECURITY_ENABLED
+              value: "false"
+            - name: XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY
+              value: "abcdefghijklmnopqrstuvwxyz123456"
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+            limits:
+              memory: "2Gi"
+              cpu: "1000m"
+          readinessProbe:
+            httpGet:
+              path: /api/status
+              port: 5601
+            initialDelaySeconds: 60
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kibana
+  namespace: observability
+spec:
+  type: LoadBalancer  # Creates AWS ELB
+  ports:
+    - port: 5601
+      targetPort: 5601
+  selector:
+    app: kibana
+
+---
+# =============================================================================
+# ZOOKEEPER (for Kafka)
+# =============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zookeeper
+  namespace: data-streaming
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zookeeper
+  template:
+    metadata:
+      labels:
+        app: zookeeper
+    spec:
+      containers:
+        - name: zookeeper
+          image: confluentinc/cp-zookeeper:7.5.0
+          ports:
+            - containerPort: 2181
+          env:
+            - name: ZOOKEEPER_CLIENT_PORT
+              value: "2181"
+            - name: ZOOKEEPER_TICK_TIME
+              value: "2000"
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "250m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zookeeper
+  namespace: data-streaming
+spec:
+  ports:
+    - port: 2181
+  selector:
+    app: zookeeper
+
+---
+# =============================================================================
+# KAFKA
+# =============================================================================
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka
+  namespace: data-streaming
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      containers:
+        - name: kafka
+          image: confluentinc/cp-kafka:7.5.0
+          ports:
+            - containerPort: 9092
+          env:
+            - name: KAFKA_BROKER_ID
+              value: "1"
+            - name: KAFKA_ZOOKEEPER_CONNECT
+              value: "zookeeper.data-streaming:2181"
+            - name: KAFKA_ADVERTISED_LISTENERS
+              value: "PLAINTEXT://kafka.data-streaming:9092"
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "1"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "true"
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: data-streaming
+spec:
+  ports:
+    - port: 9092
+  selector:
+    app: kafka
+
+---
+# =============================================================================
+# LOGSTASH (ETL Pipeline)
+# =============================================================================
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: logstash-pipeline
+  namespace: observability
+data:
+  logstash.conf: |
+    input {
+      kafka {
+        bootstrap_servers => "kafka.data-streaming:9092"
+        topics => ["app-logs", "vehicle-events"]
+        group_id => "logstash-consumer"
+        codec => json
+        auto_offset_reset => "earliest"
+      }
+    }
+    
+    filter {
+      mutate {
+        add_field => { "processed_at" => "%{@timestamp}" }
+        add_field => { "cluster" => "auto1-production" }
+      }
+      
+      if [level] {
+        mutate { uppercase => ["level"] }
+      }
+      
+      if [price] {
+        mutate { convert => { "price" => "float" } }
+      }
+      if [mileage] {
+        mutate { convert => { "mileage" => "integer" } }
+      }
+    }
+    
+    output {
+      elasticsearch {
+        hosts => ["http://elasticsearch.observability:9200"]
+        index => "logs-%{+YYYY.MM.dd}"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logstash
+  namespace: observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: logstash
+  template:
+    metadata:
+      labels:
+        app: logstash
+    spec:
+      containers:
+        - name: logstash
+          image: docker.elastic.co/logstash/logstash:8.11.0
+          env:
+            - name: LS_JAVA_OPTS
+              value: "-Xms512m -Xmx512m"
+            - name: XPACK_MONITORING_ELASTICSEARCH_HOSTS
+              value: "http://elasticsearch.observability:9200"
+          volumeMounts:
+            - name: pipeline
+              mountPath: /usr/share/logstash/pipeline/logstash.conf
+              subPath: logstash.conf
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+      volumes:
+        - name: pipeline
+          configMap:
+            name: logstash-pipeline
+
+---
+# =============================================================================
+# LOG GENERATOR (Simulates Application)
+# =============================================================================
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: log-generator-script
+  namespace: apps
+data:
+  generator.py: |
+    #!/usr/bin/env python3
+    import json, random, time, os
+    from datetime import datetime
+    from kafka import KafkaProducer
+    from kafka.errors import NoBrokersAvailable
+    
+    KAFKA = os.getenv('KAFKA_BOOTSTRAP_SERVERS', 'kafka.data-streaming:9092')
+    SERVICES = ['search-service', 'vehicle-service', 'pricing-service', 'order-service']
+    LEVELS = ['INFO', 'INFO', 'INFO', 'WARN', 'ERROR']
+    MAKES = ['BMW', 'Audi', 'Mercedes', 'VW', 'Porsche', 'Toyota']
+    CITIES = ['Berlin', 'Munich', 'Hamburg', 'Frankfurt', 'Cologne']
+    
+    def wait_kafka():
+        for i in range(30):
+            try:
+                return KafkaProducer(bootstrap_servers=KAFKA, 
+                    value_serializer=lambda v: json.dumps(v).encode())
+            except: time.sleep(2)
+        raise Exception("Kafka not available")
+    
+    producer = wait_kafka()
+    print(f"Connected to Kafka at {KAFKA}")
+    
+    while True:
+        # Generate logs
+        for _ in range(random.randint(3, 8)):
+            log = {
+                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'level': random.choice(LEVELS),
+                'service': random.choice(SERVICES),
+                'message': f"Request processed in {random.randint(10, 500)}ms",
+                'trace_id': f"trace-{random.randint(10000, 99999)}"
+            }
+            producer.send('app-logs', log)
+        
+        # Generate vehicle events
+        if random.random() < 0.3:
+            vehicle = {
+                'event_type': random.choice(['created', 'updated', 'sold']),
+                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'vehicle_id': f"V{random.randint(10000, 99999)}",
+                'make': random.choice(MAKES),
+                'price': random.randint(15000, 80000),
+                'mileage': random.randint(5000, 150000),
+                'city': random.choice(CITIES)
+            }
+            producer.send('vehicle-events', vehicle)
+        
+        producer.flush()
+        time.sleep(random.uniform(1, 3))
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-generator
+  namespace: apps
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-generator
+  template:
+    metadata:
+      labels:
+        app: log-generator
+    spec:
+      containers:
+        - name: generator
+          image: python:3.11-slim
+          command: ["sh", "-c", "pip install kafka-python && python /scripts/generator.py"]
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka.data-streaming:9092"
+          volumeMounts:
+            - name: script
+              mountPath: /scripts
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "100m"
+      volumes:
+        - name: script
+          configMap:
+            name: log-generator-script
+
+---
+# =============================================================================
+# JENKINS
+# =============================================================================
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: jenkins-pvc
+  namespace: ci-cd
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: gp2
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jenkins
+  namespace: ci-cd
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jenkins
+  template:
+    metadata:
+      labels:
+        app: jenkins
+    spec:
+      securityContext:
+        fsGroup: 1000
+      containers:
+        - name: jenkins
+          image: jenkins/jenkins:lts
+          ports:
+            - containerPort: 8080
+          env:
+            - name: JAVA_OPTS
+              value: "-Djenkins.install.runSetupWizard=false"
+          volumeMounts:
+            - name: jenkins-home
+              mountPath: /var/jenkins_home
+          resources:
+            requests:
+              memory: "1Gi"
+              cpu: "500m"
+      volumes:
+        - name: jenkins-home
+          persistentVolumeClaim:
+            claimName: jenkins-pvc
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jenkins
+  namespace: ci-cd
+spec:
+  type: LoadBalancer
+  ports:
+    - port: 8080
+      targetPort: 8080
+  selector:
+    app: jenkins

@@ -1,4 +1,4 @@
-# AUTO1 Production Lab
+# Production Lab
 
 [![Terraform](https://github.com/YOUR_USERNAME/auto1-lab/actions/workflows/terraform.yml/badge.svg)](https://github.com/YOUR_USERNAME/auto1-lab/actions/workflows/terraform.yml)
 [![Kubernetes](https://github.com/YOUR_USERNAME/auto1-lab/actions/workflows/kubernetes.yml/badge.svg)](https://github.com/YOUR_USERNAME/auto1-lab/actions/workflows/kubernetes.yml)

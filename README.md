@@ -9,7 +9,7 @@ Production simulation of **AUTO1 Group's** infrastructure - Europe's largest use
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                        AUTO1 PRODUCTION SIMULATION                          │
+│                      PRODUCTION SIMULATION                          │
 ├─────────────────────────────────────────────────────────────────────────────┤
 │                                                                             │
 │   ┌──────────┐     ┌───────────┐     ┌──────────────┐     ┌──────────┐    │
